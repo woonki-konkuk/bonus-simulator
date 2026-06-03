@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="ko">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>공정한 보너스 의사결정 — 배분 시뮬레이터</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Nanum+Pen+Script&display=swap"
+    rel="stylesheet">
+  <style>
+    :root {
+      --paper: #f1e9d8; --paper2: #eae0c9; --card: #fbf6ea;
+      --ink: #221d15; --ink2: #5b5142; --line: #cdbfa0;
+      --pen: #c8302a; --pen2: #e0613f; --blue: #2c577f; --hi: #f3d34e; --green: #2f8f4e;
+      --serif: 'Gowun Batang', serif; --sans: 'Gowun Dodum', sans-serif; --pen-font: 'Nanum Pen Script', cursive;
+    }
+    * { box-sizing: border-box }
+    html { scroll-behavior: smooth }
+    body {
+      margin: 0; background: var(--paper); color: var(--ink); font-family: var(--sans);
+      line-height: 1.7; font-size: 16px;
+      background-image: radial-gradient(rgba(120, 100, 60, .05) 1px, transparent 1px); background-size: 4px 4px;
+    }
+    .wrap { max-width: 760px; margin: 0 auto; padding: 0 20px }
+
+    header { padding: 54px 0 28px; text-align: center }
+    .kicker { font-family: var(--pen-font); color: var(--pen); font-size: 26px; transform: rotate(-3deg); display: inline-block }
+    header h1 { font-family: var(--serif); font-weight: 700; font-size: clamp(28px, 6vw, 42px); margin: .1em 0 .2em }
+    header p { color: var(--ink2); margin: 0; font-size: 16px }
+    .byline { font-size: 13px; color: var(--ink2); margin-top: 10px }
+
+    .step { background: var(--card); border: 1.5px solid var(--line); border-radius: 10px; padding: 22px 24px; margin: 20px 0; box-shadow: 3px 4px 0 rgba(90, 70, 30, .1) }
+    .step-h { display: flex; align-items: center; gap: 12px; margin: 0 0 6px }
+    .step-n { flex-shrink: 0; width: 34px; height: 34px; border-radius: 50%; background: var(--blue); color: #fff; font-family: var(--serif); font-weight: 700; font-size: 17px; display: flex; align-items: center; justify-content: center }
+    .step-t { font-family: var(--serif); font-weight: 700; font-size: 20px }
+    .step-d { font-size: 14px; color: var(--ink2); margin: 0 0 14px }
+
+    .callout { background: #eef3f8; border: 1px solid var(--line); border-left: 4px solid var(--blue); border-radius: 6px; padding: 12px 16px; margin: 14px 0; font-size: 14.5px }
+    .callout b { color: var(--ink) }
+
+    label.fld { display: block; font-family: var(--serif); font-weight: 700; font-size: 14.5px; margin: 4px 0 6px }
+    textarea, input[type=text], input[type=number] {
+      font-family: var(--sans); font-size: 15px; color: var(--ink); background: #fffdf8;
+      border: 1.5px solid var(--line); border-radius: 6px; padding: 9px 12px; outline: none; width: 100%;
+    }
+    textarea:focus, input:focus { border-color: var(--blue) }
+    textarea { min-height: 76px; resize: vertical; line-height: 1.6 }
+
+    /* 고려 요소 행 */
+    .frow { display: flex; align-items: center; gap: 8px; margin: 8px 0 }
+    .frow .fname { flex: 1 }
+    .frow .fwt { width: 84px; text-align: right }
+    .frow .funit { font-weight: 700; color: var(--ink2); width: 14px }
+    .frow .frm { flex-shrink: 0; width: 32px; height: 32px; border: 1.5px solid var(--line); background: var(--paper); border-radius: 6px; color: var(--ink2); cursor: pointer; font-size: 13px }
+    .frow .frm:hover { border-color: var(--pen); color: var(--pen) }
+    .addbtn { border: 1.5px dashed var(--line); background: var(--paper); border-radius: 8px; padding: 9px 14px; font-family: var(--sans); font-size: 14px; color: var(--ink2); cursor: pointer; margin-top: 4px }
+    .addbtn:hover { border-color: var(--blue); color: var(--blue) }
+
+    /* 합계 미터 */
+    .meter { margin: 14px 0 2px }
+    .meter-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; margin-bottom: 5px }
+    .meter-top b { font-family: var(--serif) }
+    .meter-track { height: 22px; background: var(--paper2); border-radius: 6px; overflow: hidden }
+    .meter-fill { height: 100%; width: 0; border-radius: 6px; background: var(--pen2); transition: width .25s, background .25s; display: flex; align-items: center; justify-content: flex-end; padding-right: 8px; color: #fff; font-size: 12px; font-weight: 700 }
+    .meter.ok .meter-fill { background: var(--green) }
+    .meter.over .meter-fill { background: var(--pen) }
+    .meter-msg { font-size: 13px; margin-top: 6px; min-height: 18px }
+
+    /* 배분 행 */
+    .arow { display: flex; align-items: center; gap: 10px; margin: 11px 0 }
+    .arow .aname { width: 92px; flex-shrink: 0; font-family: var(--serif); font-weight: 700; font-size: 15px }
+    .arow .ainput { width: 110px; flex-shrink: 0; position: relative }
+    .arow .ainput input { text-align: right; padding-right: 38px }
+    .arow .ainput .unit { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 12px; color: var(--ink2) }
+    .arow .abar { flex: 1; height: 22px; background: var(--paper2); border-radius: 6px; overflow: hidden }
+    .arow .abar-fill { height: 100%; width: 0; background: var(--blue); border-radius: 6px; transition: width .25s }
+    .arow .aval { width: 104px; flex-shrink: 0; text-align: right; font-size: 12.5px; font-weight: 700; color: var(--ink2); white-space: nowrap }
+
+    /* STEP 3 — 지점장 평가 카드 (한 줄에 2명) */
+    #evalCards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 4px 0 }
+    @media (max-width: 560px) { #evalCards { grid-template-columns: 1fr } }
+    .ecard { background: var(--paper); border: 1.5px solid var(--line); border-radius: 10px; padding: 14px 16px; margin: 0 }
+    .ecard-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px }
+    .ec-name { font-family: var(--serif); font-weight: 700; font-size: 17px }
+    .ec-alloc { font-family: var(--serif); font-weight: 700; font-size: 15px; color: var(--blue); white-space: nowrap }
+    .ec-bar { height: 14px; background: var(--paper2); border-radius: 7px; overflow: hidden; margin: 8px 0 12px }
+    .ec-barfill { height: 100%; width: 0; background: var(--blue); border-radius: 7px; transition: width .25s }
+    .ec-factors { display: grid; gap: 8px }
+    .ec-frow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
+    .ec-flabel { flex: 1; min-width: 130px; font-size: 14px }
+    .dots { display: inline-flex; gap: 7px }
+    .dot { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); background: #fffdf8; cursor: pointer; transition: .12s }
+    .dot:hover { border-color: var(--ink2); transform: scale(1.1) }
+    .dot.on { background: var(--blue); border-color: var(--blue) }
+
+    .btnrow { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px }
+    .btn { border: none; border-radius: 8px; padding: 11px 20px; font-family: var(--sans); font-size: 15px; font-weight: 700; cursor: pointer }
+    .btn.primary { background: var(--ink); color: var(--paper) }
+    .btn.primary:hover { background: #000 }
+    .btn.ghost { background: transparent; color: var(--ink); border: 1.5px solid var(--ink) }
+    .btn.ghost:hover { background: var(--paper2) }
+
+    /* 결과 정리 */
+    #summary { display: none; margin-top: 18px; border-top: 2px dashed var(--line); padding-top: 18px }
+    #summary.show { display: block }
+    #summary h3 { font-family: var(--serif); font-size: 17px; margin: 16px 0 6px; color: var(--blue) }
+    #summary .s-purpose { white-space: pre-wrap; background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px; font-size: 14.5px }
+    table.sumt { width: 100%; border-collapse: collapse; font-size: 14px; margin: 4px 0 }
+    table.sumt th, table.sumt td { border: 1px solid var(--line); padding: 7px 10px; text-align: left }
+    table.sumt th { background: var(--paper2); font-family: var(--serif) }
+    table.sumt td.num { text-align: right; white-space: nowrap }
+    .s-flag { font-size: 13px; font-weight: 700 }
+    .s-flag.ok { color: var(--green) } .s-flag.no { color: var(--pen) }
+
+    footer { padding: 40px 0 60px; text-align: center; color: var(--ink2); font-size: 13px }
+    footer .cr { max-width: 560px; margin: 0 auto 14px; border: 2px solid var(--pen); border-radius: 10px; background: #fbeeed; padding: 14px 18px; text-align: left }
+    footer .cr b { color: var(--pen); font-family: var(--serif) }
+
+    @media (max-width: 520px) {
+      .arow { flex-wrap: wrap } .arow .abar { flex-basis: 100%; order: 3 }
+    }
+    /* 인쇄: 입력 화면은 숨기고 결과 정리만 */
+    @media print {
+      body { background: #fff } .screen-only, header .kicker, footer .cr { display: none !important }
+      .step { box-shadow: none; border: none; padding: 0; margin: 0 }
+      #summary { border: none }
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <div class="wrap">
+      <span class="kicker">Bonus Allocation Simulator</span>
+      <h1>공정한 보너스 의사결정</h1>
+      <p>1억 원을 네 명의 관리자에게 — <b>목적 → 고려 요소 → 가중치 → 배분</b> 순으로 결정해 보세요.</p>
+      <p class="byline">건국대학교 경영학과 홍운기 교수 · 보상설계</p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="callout screen-only">
+      <b>📄 진행 안내</b> — 네 명의 지점장(<b>Bob · Edward · Lee · Sandy</b>)과 지점 정보는 강사가 배포한 자료를 참고하세요.
+      네 지점의 외부 조건(상권·지역 경제·고객 등)은 <b>매우 유사</b>합니다. 아래 단계를 차례로 채워 <b>결과 이미지를 만들어 제출</b>하세요.
+    </div>
+
+    <!-- STEP 1 -->
+    <section class="step screen-only">
+      <div class="step-h"><div class="step-n">1</div><div class="step-t">의사결정의 목적</div></div>
+      <p class="step-d">이번 보너스 배분으로 조직에서 <b>무엇을 이루려</b> 하나요?</p>
+      <textarea id="purpose" placeholder="예) 단기 성과를 낸 핵심 인력의 이탈을 막고, 동시에 팀 전체의 협력 분위기를 유지하고 싶다."></textarea>
+    </section>
+
+    <!-- STEP 2 -->
+    <section class="step screen-only">
+      <div class="step-h"><div class="step-n">2</div><div class="step-t">고려 요소 &amp; 가중치</div></div>
+      <p class="step-d">배분에 영향을 줄 <b>요소</b>를 적고, 각 요소의 <b>가중치(%)</b>를 매기세요. 중요한 순서대로, <b>합계는 100%</b>가 되어야 합니다.</p>
+      <div id="factorRows"></div>
+      <button class="addbtn" onclick="addFactor()">＋ 요소 추가</button>
+      <div class="meter" id="wmeter">
+        <div class="meter-top"><span>가중치 합계</span><b><span id="wsum">0</span> / 100%</b></div>
+        <div class="meter-track"><div class="meter-fill" id="wfill">0%</div></div>
+        <div class="meter-msg" id="wmsg"></div>
+      </div>
+    </section>
+
+    <!-- STEP 3 -->
+    <section class="step">
+      <div class="step-h"><div class="step-n">3</div><div class="step-t">지점장 평가</div></div>
+      <p class="step-d">STEP 2의 <b>고려 요소</b>로 각 지점장을 <b>1~5점</b>(점 1=매우 낮음 · 5=매우 높음)으로 평가하세요. 평가 결과로 배분 금액이 자동 계산됩니다 (금액·조정은 <b>STEP 4</b>).</p>
+      <button class="addbtn" onclick="buildEvalTable()" style="margin-bottom:10px">🔄 평가표 새로고침 (STEP 2 요소 반영)</button>
+      <div id="evalCards"></div>
+    </section>
+
+    <!-- STEP 4 -->
+    <section class="step">
+      <div class="step-h"><div class="step-n">4</div><div class="step-t">배분 결과 &amp; 편차 조정</div></div>
+      <p class="step-d">평가 결과로 <b>1억 원이 자동 배분</b>됩니다. 슬라이더로 격차를 <b>보다 균등 ↔ 현재 기준 ↔ 보다 확대</b>로 조정하세요.</p>
+      <div id="spreadWrap" style="display:none;background:var(--paper);border:1.5px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:16px">
+        <label class="fld" style="margin-top:0">편차(격차) 조정 — 현재: <span id="spreadMode" style="color:var(--blue)">현재 기준 그대로</span></label>
+        <input type="range" id="spread" min="0" max="100" value="50" oninput="recompute()" style="width:100%;accent-color:var(--pen)">
+        <div style="display:flex;justify-content:space-between;font-size:12.5px;color:var(--ink2)"><span>◀ 보다 균등하게</span><span>비례 그대로</span><span>보다 격차 크게 ▶</span></div>
+      </div>
+      <div id="allocResult"></div>
+      <div id="evalTotal" style="display:none;margin-top:12px;font-family:var(--serif);font-weight:700;font-size:16px;color:var(--green)">배분 합계: <span id="evalTotalVal"></span></div>
+    </section>
+
+    <!-- STEP 5 -->
+    <section class="step">
+      <div class="step-h"><div class="step-n">5</div><div class="step-t">결과 이미지 만들기 &amp; 제출</div></div>
+      <p class="step-d">이름·팀을 적고 <b>결과 이미지</b>를 만든 뒤, <b>PNG로 저장</b>해서 노션에 <b>제출</b>하세요. (이미지는 프로젝터 화면 비율 <b>16:9</b>, 스크롤 없이 한 화면에 모두 담깁니다.)</p>
+      <label class="fld">이름 / 팀</label>
+      <input type="text" id="teamName" placeholder="예) 3조 — 김민준 · 이서연" style="max-width:440px">
+      <div class="btnrow" style="margin-top:14px">
+        <button class="btn primary" onclick="makeResultImage()">🖼️ 결과 이미지 만들기</button>
+        <button class="btn ghost" id="dlBtn" onclick="downloadImage()" style="display:none">⬇️ 이미지(PNG) 저장</button>
+        <a class="btn ghost" href="https://bizkonkuk.notion.site/3740b733ebcf80428a7be575027bdd1f?pvs=105" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">📤 노션에 제출하기</a>
+        <button class="btn ghost" onclick="resetAll()">↺ 초기화</button>
+      </div>
+      <div id="resultWrap" style="display:none;margin-top:18px">
+        <canvas id="resultCanvas" style="width:100%;height:auto;border:1.5px solid var(--line);border-radius:8px;box-shadow:3px 4px 0 rgba(90,70,30,.12);display:block"></canvas>
+        <p style="font-size:13px;color:var(--ink2);margin:8px 0 0">⬆️ 이 이미지를 <b>저장</b>한 뒤 <b>노션에 제출</b>하세요.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="cr">
+      <b>© 저작권 안내</b><br>본 자료는 저작권법에 의해 보호받는 저작물이며, 저작권자의 허가 없이 복제·배포·전송·전시할 수 없습니다. (강의: 건국대학교 경영학과 홍운기 교수)
+    </div>
+    공정한 보너스 의사결정 · 배분 시뮬레이터
+  </footer>
+
+  <script>
+    const TARGET_MAN = 10000;            // 1억 원 = 10,000만원
+    const MGRS = [
+      { id: 'bob', name: 'Bob B.' }, { id: 'edward', name: 'Edward E.' },
+      { id: 'lee', name: 'Lee L.' }, { id: 'sandy', name: 'Sandy S.' }
+    ];
+    const fmt = n => n.toLocaleString('ko-KR');
+
+    /* ===== 전역 상태 ===== */
+    let _fid = 0, SCORES = {}, ALLOC = {};
+    function escapeHtml(s) { return (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+    /* STEP 2 — 고려 요소 (기본값 없음) */
+    function addFactor(name) {
+      const row = document.createElement('div');
+      row.className = 'frow'; row.dataset.fid = String(++_fid);
+      const fn = document.createElement('input'); fn.type = 'text'; fn.className = 'fname';
+      fn.placeholder = '고려 요소'; if (name) fn.value = name;
+      fn.addEventListener('change', buildEvalTable);
+      const fw = document.createElement('input'); fw.type = 'number'; fw.className = 'fwt';
+      fw.min = 0; fw.max = 100; fw.placeholder = '0'; fw.addEventListener('input', updateWeights);
+      const unit = document.createElement('span'); unit.className = 'funit'; unit.textContent = '%';
+      const rm = document.createElement('button'); rm.className = 'frm'; rm.textContent = '✕';
+      rm.onclick = () => { row.remove(); updateWeights(); buildEvalTable(); };
+      row.append(fn, fw, unit, rm);
+      document.getElementById('factorRows').appendChild(row);
+      updateWeights();
+    }
+    function updateWeights() {
+      const wts = [...document.querySelectorAll('.fwt')].map(i => parseFloat(i.value) || 0);
+      const sum = wts.reduce((a, b) => a + b, 0);
+      document.getElementById('wsum').textContent = sum;
+      const m = document.getElementById('wmeter'), fill = document.getElementById('wfill'), msg = document.getElementById('wmsg');
+      fill.style.width = Math.min(sum, 100) + '%'; fill.textContent = sum + '%';
+      m.classList.toggle('ok', sum === 100);
+      m.classList.toggle('over', sum > 100);
+      if (sum === 100) { msg.textContent = '✓ 가중치 합이 100%입니다.'; msg.style.color = 'var(--green)'; }
+      else if (sum > 100) { msg.textContent = '합이 100%를 ' + (sum - 100) + '%p 초과했습니다.'; msg.style.color = 'var(--pen)'; }
+      else { msg.textContent = (100 - sum) + '%p 남았습니다.'; msg.style.color = 'var(--ink2)'; }
+      recompute();
+    }
+    function getValidFactors() {
+      return [...document.querySelectorAll('#factorRows .frow')]
+        .map(r => ({ fid: r.dataset.fid, name: r.querySelector('.fname').value.trim(), w: parseFloat(r.querySelector('.fwt').value) || 0 }))
+        .filter(f => f.name);
+    }
+
+    /* STEP 3 — 지점장 평가 → 자동 배분 */
+    function buildEvalTable() {
+      const factors = getValidFactors();
+      const cards = document.getElementById('evalCards');
+      const alloc = document.getElementById('allocResult');
+      const spread = document.getElementById('spreadWrap'), total = document.getElementById('evalTotal');
+      cards.innerHTML = ''; alloc.innerHTML = '';
+      if (!factors.length) {
+        cards.innerHTML = '<p class="step-d" style="grid-column:1/-1;margin:0">먼저 <b>STEP 2</b>에서 고려 요소(이름)와 가중치를 입력하세요. 입력 후 각 지점장을 평가할 수 있습니다.</p>';
+        spread.style.display = 'none'; total.style.display = 'none'; ALLOC = {}; return;
+      }
+      spread.style.display = ''; total.style.display = '';
+      /* STEP 3 — 평가 카드(평점만, 한 줄에 2명) */
+      MGRS.forEach(m => {
+        const card = document.createElement('div'); card.className = 'ecard';
+        let h = '<div class="ecard-top"><span class="ec-name">' + m.name + '</span></div><div class="ec-factors">';
+        factors.forEach(f => {
+          const key = m.id + '|' + f.fid; if (SCORES[key] === undefined) SCORES[key] = 3;
+          h += '<div class="ec-frow"><span class="ec-flabel">' + escapeHtml(f.name) + '</span><span class="dots" data-key="' + key + '">';
+          for (let i = 1; i <= 5; i++) h += '<span class="dot' + (i <= SCORES[key] ? ' on' : '') + '" data-v="' + i + '"></span>';
+          h += '</span></div>';
+        });
+        h += '</div>';
+        card.innerHTML = h; cards.appendChild(card);
+      });
+      cards.querySelectorAll('.dots').forEach(ds => ds.querySelectorAll('.dot').forEach(d => {
+        d.onclick = () => { const v = +d.dataset.v; SCORES[ds.dataset.key] = v; ds.querySelectorAll('.dot').forEach(x => x.classList.toggle('on', +x.dataset.v <= v)); recompute(); };
+      }));
+      /* STEP 4 — 이름별 금액 행 */
+      MGRS.forEach(m => {
+        const row = document.createElement('div'); row.className = 'arow';
+        row.innerHTML = '<div class="aname">' + m.name + '</div><div class="abar"><div class="abar-fill" id="ecbar-' + m.id + '"></div></div><div class="aval" id="ec-' + m.id + '"></div>';
+        alloc.appendChild(row);
+      });
+      recompute();
+    }
+    function spreadGamma() {
+      const v = +document.getElementById('spread').value, t = (v - 50) / 50;
+      document.getElementById('spreadMode').textContent = v < 45 ? '균등에 가깝게' : (v > 55 ? '격차 크게' : '비례 그대로');
+      return t <= 0 ? (1 + t) : (1 + 2 * t);
+    }
+    function recompute() {
+      const factors = getValidFactors();
+      if (!factors.length) { ALLOC = {}; return; }
+      const ws = MGRS.map(m => factors.reduce((a, f) => a + (f.w || 0) * (SCORES[m.id + '|' + f.fid] || 0), 0));
+      const sw = ws.reduce((a, b) => a + b, 0);
+      let p = sw > 0 ? ws.map(x => x / sw) : MGRS.map(() => 1 / MGRS.length);
+      const g = spreadGamma();
+      let q = p.map(x => Math.pow(x, g)), sq = q.reduce((a, b) => a + b, 0) || 1;
+      let amts = q.map(x => Math.round(x / sq * TARGET_MAN));
+      let mi = 0; amts.forEach((a, i) => { if (a > amts[mi]) mi = i; });
+      amts[mi] += TARGET_MAN - amts.reduce((a, b) => a + b, 0);
+      ALLOC = {};
+      const maxAmt = Math.max.apply(null, amts.concat([1]));   // 최댓값 기준 상대 길이 → 편차가 뚜렷하게 보임
+      MGRS.forEach((m, i) => {
+        ALLOC[m.id] = amts[i];
+        const bar = document.getElementById('ecbar-' + m.id), lab = document.getElementById('ec-' + m.id);
+        if (bar) bar.style.width = (amts[i] / maxAmt * 100) + '%';
+        if (lab) lab.textContent = fmt(amts[i]) + '만원 · ' + Math.round(amts[i] / TARGET_MAN * 100) + '%';
+      });
+      const tv = document.getElementById('evalTotalVal'); if (tv) tv.textContent = fmt(TARGET_MAN) + '만원 = 1억 원 ✓';
+    }
+
+    /* STEP 4 — 결과 이미지(16:9 · 프로젝터 한 화면) 생성 */
+    let _lastCanvas = null;
+    function rr(c, x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+    function wrapChars(c, text, maxW) { text = (text || '').replace(/\s+/g, ' ').trim(); const lines = []; let line = ''; for (const ch of text) { if (c.measureText(line + ch).width > maxW && line) { lines.push(line); line = ch; } else line += ch; } if (line) lines.push(line); return lines; }
+    function clip(c, text, maxW) { let t = text || ''; if (c.measureText(t).width <= maxW) return t; while (t.length && c.measureText(t + '…').width > maxW) t = t.slice(0, -1); return t + '…'; }
+    function badge(c, xRight, yMid, text, color) { c.font = '700 18px "Gowun Dodum", sans-serif'; const w = c.measureText(text).width + 28, h = 30, x = xRight - w, y = yMid - h / 2; rr(c, x, y, w, h, 15); c.fillStyle = '#fff'; c.fill(); c.lineWidth = 2; c.strokeStyle = color; c.stroke(); c.fillStyle = color; c.textAlign = 'left'; c.fillText(text, x + 14, y + 21); }
+
+    async function makeResultImage() {
+      try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) {}
+      const W = 1600, H = 900;
+      const cv = document.getElementById('resultCanvas'); cv.width = W; cv.height = H;
+      const c = cv.getContext('2d');
+      const K = { paper: '#f1e9d8', card: '#fbf6ea', ink: '#221d15', ink2: '#5b5142', line: '#cdbfa0', pen: '#c8302a', blue: '#2c577f', green: '#2f8f4e', track: '#eae0c9' };
+      const team = document.getElementById('teamName').value.trim() || '(이름·팀 미입력)';
+      const purpose = document.getElementById('purpose').value.trim() || '(의사결정 목적이 입력되지 않았습니다)';
+      const factors = [...document.querySelectorAll('#factorRows .frow')].map(r => ({ name: r.querySelector('.fname').value.trim(), w: parseFloat(r.querySelector('.fwt').value) || 0 })).filter(f => f.name || f.w);
+      const wsum = factors.reduce((a, f) => a + f.w, 0);
+      const allocs = MGRS.map(m => ({ name: m.name, v: ALLOC[m.id] || 0 }));
+      const asum = allocs.reduce((a, x) => a + x.v, 0);
+      const dt = new Date(), ds = dt.getFullYear() + '.' + (dt.getMonth() + 1) + '.' + dt.getDate();
+
+      c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+      c.fillStyle = K.paper; c.fillRect(0, 0, W, H);
+      rr(c, 28, 28, W - 56, H - 56, 22); c.fillStyle = K.card; c.fill(); c.lineWidth = 2.5; c.strokeStyle = K.line; c.stroke();
+
+      c.fillStyle = K.ink; c.font = '700 46px "Gowun Batang", serif'; c.fillText('공정한 보너스 의사결정 — 배분 결과', 72, 104);
+      c.fillStyle = K.ink2; c.font = '400 26px "Gowun Dodum", sans-serif'; c.fillText(team + '   ·   ' + ds, 74, 146);
+      badge(c, W - 72, 80, '가중치 ' + wsum + '%', wsum === 100 ? K.green : K.pen);
+      badge(c, W - 72, 126, '배분 ' + fmt(asum) + ' / 10,000만', asum === TARGET_MAN ? K.green : K.pen);
+      c.strokeStyle = K.line; c.lineWidth = 1.5; c.setLineDash([7, 7]); c.beginPath(); c.moveTo(72, 170); c.lineTo(W - 72, 170); c.stroke(); c.setLineDash([]);
+
+      // 왼쪽: 목적 + 고려요소
+      const lx = 80;
+      c.fillStyle = K.blue; c.font = '700 28px "Gowun Batang", serif'; c.fillText('① 의사결정의 목적', lx, 222);
+      c.fillStyle = K.ink; c.font = '400 23px "Gowun Dodum", sans-serif';
+      let pl = wrapChars(c, purpose, 650); if (pl.length > 4) { pl = pl.slice(0, 4); pl[3] = clip(c, pl[3], 630); }
+      pl.forEach((ln, i) => c.fillText(ln, lx, 258 + i * 33));
+
+      c.fillStyle = K.blue; c.font = '700 28px "Gowun Batang", serif'; c.fillText('② 고려 요소 · 가중치', lx, 428);
+      const fmax = 5, sf = factors.slice(0, fmax);
+      sf.forEach((f, i) => {
+        const y = 470 + i * 40;
+        c.fillStyle = K.ink; c.font = '400 21px "Gowun Dodum", sans-serif'; c.fillText(clip(c, f.name || '(미입력)', 290), lx, y);
+        const bx = 392, bw = 230, bh = 14, by = y - 14;
+        c.fillStyle = K.track; rr(c, bx, by, bw, bh, 7); c.fill();
+        c.fillStyle = K.blue; rr(c, bx, by, Math.max(2, bw * Math.min(f.w, 100) / 100), bh, 7); c.fill();
+        c.fillStyle = K.ink2; c.font = '700 20px "Gowun Dodum", sans-serif'; c.textAlign = 'right'; c.fillText(f.w + '%', lx + 660, y); c.textAlign = 'left';
+      });
+      if (factors.length > fmax) { c.fillStyle = K.ink2; c.font = '400 18px "Gowun Dodum", sans-serif'; c.fillText('외 ' + (factors.length - fmax) + '개 …', lx, 470 + fmax * 40); }
+      c.fillStyle = wsum === 100 ? K.green : K.pen; c.font = '700 22px "Gowun Batang", serif'; c.fillText('합계 ' + wsum + '%' + (wsum === 100 ? '  ✓' : '  (100% 아님)'), lx, 700);
+
+      c.strokeStyle = K.line; c.lineWidth = 1.5; c.beginPath(); c.moveTo(772, 205); c.lineTo(772, 715); c.stroke();
+
+      // 오른쪽: 배분
+      const rx = 814, rw = 706;
+      c.fillStyle = K.blue; c.font = '700 28px "Gowun Batang", serif'; c.fillText('③ 보너스 배분', rx, 222);
+      allocs.forEach((a, i) => {
+        const y = 272 + i * 84;
+        c.fillStyle = K.ink; c.font = '700 24px "Gowun Batang", serif'; c.fillText(a.name, rx, y);
+        const by = y + 12, bh = 30;
+        c.fillStyle = K.track; rr(c, rx, by, rw, bh, 8); c.fill();
+        c.fillStyle = K.blue; rr(c, rx, by, Math.max(3, rw * Math.min(a.v / TARGET_MAN, 1)), bh, 8); c.fill();
+        const pct = asum ? Math.round(a.v / asum * 100) : 0;
+        c.fillStyle = K.ink2; c.font = '700 22px "Gowun Dodum", sans-serif'; c.textAlign = 'right'; c.fillText(fmt(a.v) + '만원  ·  ' + pct + '%', rx + rw, y); c.textAlign = 'left';
+      });
+      c.fillStyle = asum === TARGET_MAN ? K.green : K.pen; c.font = '700 24px "Gowun Batang", serif'; c.fillText('배분 합계  ' + fmt(asum) + '만원' + (asum === TARGET_MAN ? '  =  1억 원 ✓' : '  (1억 아님)'), rx, 272 + 4 * 84 + 26);
+
+      c.fillStyle = K.ink2; c.font = '400 18px "Gowun Dodum", sans-serif'; c.fillText('건국대학교 경영학과 홍운기 교수 · 보상설계 — 배분 시뮬레이터', 72, H - 46);
+
+      _lastCanvas = cv;
+      document.getElementById('resultWrap').style.display = 'block';
+      document.getElementById('dlBtn').style.display = '';
+      document.getElementById('resultWrap').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    function downloadImage() {
+      if (!_lastCanvas) { makeResultImage(); return; }
+      const nm = (document.getElementById('teamName').value.trim() || '배분결과').replace(/[\\/:*?"<>|\s]+/g, '_');
+      const a = document.createElement('a'); a.download = '배분결과_' + nm + '.png'; a.href = _lastCanvas.toDataURL('image/png'); a.click();
+    }
+
+    function resetAll() {
+      if (!confirm('입력한 내용을 모두 지울까요?')) return;
+      document.getElementById('purpose').value = '';
+      document.getElementById('factorRows').innerHTML = ''; SCORES = {}; addFactor(); addFactor(); addFactor();
+      document.getElementById('teamName').value = '';
+      document.getElementById('spread').value = 50;
+      updateWeights(); buildEvalTable();
+      _lastCanvas = null;
+      document.getElementById('resultWrap').style.display = 'none';
+      document.getElementById('dlBtn').style.display = 'none';
+    }
+
+    /* 초기화 */
+    addFactor(); addFactor(); addFactor();
+    updateWeights();
+    buildEvalTable();
+  </script>
+</body>
+
+</html>
